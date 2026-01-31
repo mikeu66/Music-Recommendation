@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibes"
+version = "0.1.0"
+description = "A local CLI that learns your music preferences by monitoring Spotify playback"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "spotipy>=2.23.0",
+    "click>=8.1.0",
+    "rich>=13.0.0",
+    "torch>=2.0.0",
+    "numpy>=1.24.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+vibes = "vibes.cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
