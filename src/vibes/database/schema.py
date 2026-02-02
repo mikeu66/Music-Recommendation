@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS tracks (
     duration_ms INTEGER NOT NULL,
     -- Alternative metadata (available in development mode)
     popularity INTEGER DEFAULT 0,
-    genres TEXT DEFAULT '[]',  -- JSON array of genre strings
+    genres TEXT DEFAULT '[]',  -- JSON array of genre strings (from Spotify)
+    lastfm_tags TEXT DEFAULT '[]',  -- JSON array of tag strings (from Last.fm)
     release_year INTEGER DEFAULT 0,
     explicit BOOLEAN DEFAULT 0,
     -- Legacy audio features (kept for backward compatibility)

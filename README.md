@@ -15,11 +15,13 @@ A local CLI application that learns your music preferences by monitoring your Sp
 Vibes monitors your Spotify playback in real-time and learns from your behavior:
 
 1. **Listening Detection**: Tracks whether you skip a song (<75% played) or listen to completion (≥75%)
-2. **Mood State**: Captures your current musical preferences across 4 dimensions:
+2. **Mood State**: Captures your current musical preferences across 6 dimensions:
    - Popularity preference (popular vs. obscure)
    - Era preference (new releases vs. older music)
    - Explicit content tolerance
-   - Genre diversity
+   - Tag diversity (genres + Last.fm tags)
+   - Tag overlap (match between your mood and track tags)
+   - Time of day (temporal listening patterns)
 3. **Online Learning**: Every 10 listening events, the neural network retrains to improve recommendations
 4. **Smart Recommendations**: Combines your current mood with the trained model to suggest songs you'll enjoy
 
@@ -54,6 +56,9 @@ pip install -e .
 SPOTIPY_CLIENT_ID=your_client_id_here
 SPOTIPY_CLIENT_SECRET=your_client_secret_here
 SPOTIPY_REDIRECT_URI=http://localhost:8888/callback
+
+# Optional: Last.fm API key for enhanced tag data (free at https://www.last.fm/api/account/create)
+LASTFM_API_KEY=your_lastfm_api_key_here
 ```
 
 ## Setup
@@ -102,6 +107,15 @@ See your listening history and statistics:
 vibes stats
 ```
 
+### Enrich with Last.fm Tags (Optional)
+
+Enhance recommendations with rich tag data from Last.fm:
+```bash
+vibes enrich           # Enrich up to 100 tracks (default)
+vibes enrich -n 500    # Enrich up to 500 tracks
+```
+This fetches crowd-sourced tags like "dreamy", "melancholic", "upbeat" that go beyond Spotify's basic genre data.
+
 ## Technical Architecture
 
 ### Project Structure
@@ -141,7 +155,7 @@ src/vibes/
 ### Neural Network Architecture
 
 The preference prediction model is a feedforward neural network:
-- **Input Layer**: 8 features (4 mood dimensions + 4 track features)
+- **Input Layer**: 12 features (6 mood dimensions + 6 track features)
 - **Hidden Layers**: 32 → 16 neurons with ReLU activation and dropout
 - **Output Layer**: 1 neuron (probability of enjoying the song)
 

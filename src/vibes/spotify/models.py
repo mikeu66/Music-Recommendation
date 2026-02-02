@@ -14,7 +14,8 @@ class Track:
     duration_ms: int
     # Alternative metadata (available in development mode)
     popularity: int = 0  # 0-100 popularity score
-    genres: list[str] = None  # Artist genres
+    genres: list[str] = None  # Artist genres (from Spotify)
+    lastfm_tags: list[str] = None  # Track tags (from Last.fm)
     release_year: int = 0  # Year of release
     explicit: bool = False  # Explicit content flag
     # Legacy audio features (kept for backward compatibility, will be 0.0)
@@ -28,6 +29,13 @@ class Track:
         """Initialize mutable default values."""
         if self.genres is None:
             self.genres = []
+        if self.lastfm_tags is None:
+            self.lastfm_tags = []
+
+    @property
+    def all_tags(self) -> list[str]:
+        """Get combined genres and Last.fm tags (deduplicated)."""
+        return list(dict.fromkeys(self.genres + self.lastfm_tags))
 
     @classmethod
     def from_spotify_data(

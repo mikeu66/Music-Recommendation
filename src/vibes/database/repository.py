@@ -19,15 +19,16 @@ class TrackRepository:
         self.conn.execute(
             """
             INSERT INTO tracks (id, name, artist, duration_ms, popularity, genres,
-                               release_year, explicit, energy, danceability,
+                               lastfm_tags, release_year, explicit, energy, danceability,
                                valence, tempo, acousticness)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
                 artist = excluded.artist,
                 duration_ms = excluded.duration_ms,
                 popularity = excluded.popularity,
                 genres = excluded.genres,
+                lastfm_tags = COALESCE(excluded.lastfm_tags, tracks.lastfm_tags),
                 release_year = excluded.release_year,
                 explicit = excluded.explicit,
                 energy = excluded.energy,
@@ -43,6 +44,7 @@ class TrackRepository:
                 track.duration_ms,
                 track.popularity,
                 json.dumps(track.genres),  # Serialize genres as JSON
+                json.dumps(track.lastfm_tags) if track.lastfm_tags else None,
                 track.release_year,
                 track.explicit,
                 track.energy,
@@ -68,9 +70,10 @@ class TrackRepository:
         if not row:
             return None
 
-        # Deserialize genres from JSON
+        # Deserialize genres and lastfm_tags from JSON
         row_dict = dict(row)
         genres = json.loads(row_dict.get("genres", "[]"))
+        lastfm_tags = json.loads(row_dict.get("lastfm_tags") or "[]")
 
         return Track(
             id=row["id"],
@@ -79,6 +82,7 @@ class TrackRepository:
             duration_ms=row["duration_ms"],
             popularity=row_dict.get("popularity", 0),
             genres=genres,
+            lastfm_tags=lastfm_tags,
             release_year=row_dict.get("release_year", 0),
             explicit=bool(row_dict.get("explicit", False)),
             energy=row["energy"],
@@ -95,7 +99,51 @@ class TrackRepository:
         for row in rows:
             # Convert Row to dict for .get() support
             row_dict = dict(row)
-            # Deserialize genres from JSON
+            # Deserialize genres and lastfm_tags from JSON
+            genres = json.loads(row_dict.get("genres", "[]"))
+            lastfm_tags = json.loads(row_dict.get("lastfm_tags") or "[]")
+            tracks.append(
+                Track(
+                    id=row["id"],
+                    name=row["name"],
+                    artist=row["artist"],
+                    duration_ms=row["duration_ms"],
+                    popularity=row_dict.get("popularity", 0),
+                    genres=genres,
+                    lastfm_tags=lastfm_tags,
+                    release_year=row_dict.get("release_year", 0),
+                    explicit=bool(row_dict.get("explicit", False)),
+                    energy=row["energy"],
+                    danceability=row["danceability"],
+                    valence=row["valence"],
+                    tempo=row["tempo"],
+                    acousticness=row["acousticness"],
+                )
+            )
+        return tracks
+
+    def update_lastfm_tags(self, track_id: str, tags: list[str]) -> None:
+        """Update Last.fm tags for a track."""
+        self.conn.execute(
+            "UPDATE tracks SET lastfm_tags = ? WHERE id = ?",
+            (json.dumps(tags), track_id),
+        )
+        self.conn.commit()
+
+    def get_tracks_without_lastfm_tags(self, limit: int = 100) -> list[Track]:
+        """Get tracks that don't have Last.fm tags yet."""
+        rows = self.conn.execute(
+            """
+            SELECT * FROM tracks
+            WHERE lastfm_tags IS NULL OR lastfm_tags = '[]'
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+        tracks = []
+        for row in rows:
+            row_dict = dict(row)
             genres = json.loads(row_dict.get("genres", "[]"))
             tracks.append(
                 Track(
@@ -105,6 +153,7 @@ class TrackRepository:
                     duration_ms=row["duration_ms"],
                     popularity=row_dict.get("popularity", 0),
                     genres=genres,
+                    lastfm_tags=[],
                     release_year=row_dict.get("release_year", 0),
                     explicit=bool(row_dict.get("explicit", False)),
                     energy=row["energy"],
@@ -119,6 +168,13 @@ class TrackRepository:
     def count(self) -> int:
         """Get the total number of tracks."""
         row = self.conn.execute("SELECT COUNT(*) as cnt FROM tracks").fetchone()
+        return row["cnt"]
+
+    def count_with_lastfm_tags(self) -> int:
+        """Get the number of tracks with Last.fm tags."""
+        row = self.conn.execute(
+            "SELECT COUNT(*) as cnt FROM tracks WHERE lastfm_tags IS NOT NULL AND lastfm_tags != '[]'"
+        ).fetchone()
         return row["cnt"]
 
 
@@ -199,7 +255,7 @@ class HistoryRepository:
         rows = self.conn.execute(
             """
             SELECT h.*, t.energy, t.danceability, t.valence, t.tempo, t.acousticness,
-                   t.popularity, t.genres, t.release_year, t.explicit
+                   t.popularity, t.genres, t.lastfm_tags, t.release_year, t.explicit
             FROM listening_history h
             JOIN tracks t ON h.track_id = t.id
             WHERE h.mood_popularity IS NOT NULL
@@ -210,9 +266,12 @@ class HistoryRepository:
         result = []
         for row in rows:
             row_dict = dict(row)
-            # Deserialize mood_genres and track genres from JSON
+            # Deserialize mood_genres, track genres, and lastfm_tags from JSON
             row_dict["mood_genres"] = json.loads(row_dict.get("mood_genres") or "[]")
-            row_dict["track_genres"] = json.loads(row_dict.get("genres") or "[]")
+            track_genres = json.loads(row_dict.get("genres") or "[]")
+            lastfm_tags = json.loads(row_dict.get("lastfm_tags") or "[]")
+            # Combine genres and lastfm_tags for richer tag matching
+            row_dict["track_genres"] = list(dict.fromkeys(track_genres + lastfm_tags))
             result.append(row_dict)
 
         return result

@@ -66,6 +66,16 @@ def migrate_to_metadata_features(conn: sqlite3.Connection) -> None:
         # Columns might already exist
         print(f"Note: {e}")
 
+    # Add Last.fm tags column to tracks table
+    try:
+        cursor.execute(
+            "ALTER TABLE tracks ADD COLUMN lastfm_tags TEXT DEFAULT '[]'"
+        )
+        print("✓ Added Last.fm tags column to tracks table")
+    except sqlite3.OperationalError as e:
+        # Column might already exist
+        print(f"Note: {e}")
+
     conn.commit()
     print("✓ Migration complete!")
 

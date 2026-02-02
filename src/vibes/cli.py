@@ -25,6 +25,7 @@ from vibes.core.poller import PlaybackPoller
 from vibes.core.detector import SkipDetector, ListeningEvent
 from vibes.core.mood import MoodTracker
 from vibes.core.recommender import Recommender
+from vibes.lastfm.client import get_lastfm_client
 
 console = Console()
 
@@ -395,6 +396,85 @@ def stats():
                 history_table.add_row(entry["name"], entry["artist"], status)
 
             console.print(history_table)
+
+    except Exception as e:
+        console.print(f"\n[red]Error:[/red] {e}")
+        sys.exit(1)
+
+
+@cli.command()
+@click.option("-n", "--count", default=100, help="Number of tracks to enrich per run")
+def enrich(count: int):
+    """Enrich tracks with Last.fm tags for better recommendations."""
+    console.print("\n[bold blue]🎵 Vibes - Last.fm Tag Enrichment[/bold blue]\n")
+
+    try:
+        lastfm = get_lastfm_client()
+        if not lastfm:
+            console.print(
+                "[yellow]Last.fm API key not configured.[/yellow]\n"
+                "To enable tag enrichment:\n"
+                "1. Get a free API key at: https://www.last.fm/api/account/create\n"
+                "2. Add to your .env file: LASTFM_API_KEY=your_key_here"
+            )
+            sys.exit(1)
+
+        conn = init_database()
+        track_repo = TrackRepository(conn)
+
+        # Get tracks without Last.fm tags
+        tracks = track_repo.get_tracks_without_lastfm_tags(limit=count)
+
+        if not tracks:
+            console.print("[green]✓[/green] All tracks already have Last.fm tags!")
+            total = track_repo.count()
+            enriched = track_repo.count_with_lastfm_tags()
+            console.print(f"  {enriched}/{total} tracks enriched")
+            return
+
+        console.print(f"Fetching Last.fm tags for {len(tracks)} tracks...")
+        console.print("[dim]This may take a while due to API rate limiting.[/dim]\n")
+
+        enriched_count = 0
+        failed_count = 0
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
+            task = progress.add_task("Enriching...", total=len(tracks))
+
+            for track in tracks:
+                try:
+                    tags = lastfm.get_track_tag_names(track.artist, track.name, limit=10)
+
+                    if not tags:
+                        # Fallback to artist tags if track tags not found
+                        tags = [t["name"] for t in lastfm.get_artist_tags(track.artist, limit=5)]
+
+                    if tags:
+                        track_repo.update_lastfm_tags(track.id, tags)
+                        enriched_count += 1
+                    else:
+                        failed_count += 1
+
+                except Exception:
+                    failed_count += 1
+
+                progress.update(
+                    task,
+                    advance=1,
+                    description=f"Enriched {enriched_count} tracks..."
+                )
+
+        console.print(f"\n[green]✓[/green] Enrichment complete!")
+        console.print(f"  Tags added: {enriched_count}")
+        console.print(f"  Not found: {failed_count}")
+
+        total = track_repo.count()
+        total_enriched = track_repo.count_with_lastfm_tags()
+        console.print(f"  Total enriched: {total_enriched}/{total} tracks")
 
     except Exception as e:
         console.print(f"\n[red]Error:[/red] {e}")

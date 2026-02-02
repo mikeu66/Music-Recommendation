@@ -82,15 +82,17 @@ class FeatureNormalizer:
 
         Args:
             track: Track with metadata
-            mood_genres: Optional set of genres from current mood for overlap calculation
+            mood_genres: Optional set of genres/tags from current mood for overlap calculation
 
         Returns:
             Array of 6 normalized features:
-            [popularity, year_recency, explicit, genre_count, genre_overlap, time_of_day]
+            [popularity, year_recency, explicit, tag_count, tag_overlap, time_of_day]
         """
         current_hour = datetime.now().hour
-        genre_overlap = self.calculate_genre_overlap(
-            mood_genres or set(), track.genres
+        # Use all_tags (genres + lastfm_tags) for richer matching
+        all_tags = track.all_tags
+        tag_overlap = self.calculate_genre_overlap(
+            mood_genres or set(), all_tags
         )
 
         return np.array(
@@ -98,8 +100,8 @@ class FeatureNormalizer:
                 self.normalize_popularity(track.popularity),
                 self.normalize_year_recency(track.release_year),
                 float(track.explicit),
-                self.normalize_genre_count(len(track.genres)),
-                genre_overlap,
+                self.normalize_genre_count(len(all_tags)),
+                tag_overlap,
                 self.normalize_time_of_day(current_hour),
             ],
             dtype=np.float32,
@@ -209,16 +211,16 @@ class MoodState:
         weights = np.array([0.9**i for i in range(n)], dtype=np.float32)
         weights /= weights.sum()
 
-        # Compute weighted averages
+        # Compute weighted averages (use all_tags for tag count)
         self.popularity = sum(w * t.popularity for w, t in zip(weights, tracks))
         self.release_year = int(sum(w * t.release_year for w, t in zip(weights, tracks)))
         self.explicit = sum(w * float(t.explicit) for w, t in zip(weights, tracks))
-        self.genre_count = sum(w * len(t.genres) for w, t in zip(weights, tracks))
+        self.genre_count = sum(w * len(t.all_tags) for w, t in zip(weights, tracks))
 
-        # Accumulate genres from recent tracks (union of all genres)
+        # Accumulate all tags (genres + lastfm_tags) from recent tracks
         self.genres = set()
         for track in tracks:
-            self.genres.update(track.genres)
+            self.genres.update(track.all_tags)
 
         # Update time of day to current
         self.time_of_day = datetime.now().hour / 24.0
