@@ -66,4 +66,7 @@ class MoodTracker:
             "mood_popularity": self._mood.popularity,
             "mood_release_year": self._mood.release_year,
             "mood_explicit": self._mood.explicit,
+            "mood_genre_count": self._mood.genre_count,
+            "mood_time_of_day": self._mood.time_of_day,
+            "mood_genres": self._mood.genres,
         }

@@ -68,7 +68,7 @@ class Predictor:
             Similarity score between 0 and 1
         """
         mood_features = mood.to_array(self.normalizer)
-        track_features = self.normalizer.extract_features(track)
+        track_features = self.normalizer.extract_features(track, mood_genres=mood.get_genres())
 
         # Cosine similarity
         dot_product = np.dot(mood_features, track_features)
@@ -94,7 +94,7 @@ class Predictor:
             Predicted probability of enjoyment
         """
         mood_features = mood.to_array(self.normalizer)
-        track_features = self.normalizer.extract_features(track)
+        track_features = self.normalizer.extract_features(track, mood_genres=mood.get_genres())
         combined = self.normalizer.combine_features(mood_features, track_features)
 
         self.model.eval()

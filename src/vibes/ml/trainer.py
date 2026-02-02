@@ -141,10 +141,16 @@ class OnlineTrainer:
         y_list = []
 
         for entry in data:
+            # Get mood genres and track genres for overlap calculation
+            mood_genres = set(entry.get("mood_genres", []))
+            track_genres = entry.get("track_genres", [])
+
             mood_features = self.normalizer.extract_features_from_dict(
-                entry, prefix="mood_"
+                entry, prefix="mood_", mood_genres=mood_genres, track_genres=track_genres
             )
-            track_features = self.normalizer.extract_features_from_dict(entry)
+            track_features = self.normalizer.extract_features_from_dict(
+                entry, mood_genres=mood_genres, track_genres=track_genres
+            )
             combined = self.normalizer.combine_features(mood_features, track_features)
 
             X_list.append(combined)

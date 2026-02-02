@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Union
 
 from vibes.spotify.models import Track
 
@@ -136,6 +136,9 @@ class HistoryRepository:
         mood_popularity: Optional[float] = None,
         mood_release_year: Optional[float] = None,
         mood_explicit: Optional[float] = None,
+        mood_genre_count: Optional[float] = None,
+        mood_time_of_day: Optional[float] = None,
+        mood_genres: Optional[Union[list[str], set[str]]] = None,
         # Legacy mood parameters (kept for backward compatibility)
         mood_energy: Optional[float] = None,
         mood_danceability: Optional[float] = None,
@@ -144,13 +147,16 @@ class HistoryRepository:
         mood_acousticness: Optional[float] = None,
     ) -> int:
         """Add a listening history entry."""
+        # Serialize mood_genres as JSON
+        genres_json = json.dumps(list(mood_genres)) if mood_genres else "[]"
+
         cursor = self.conn.execute(
             """
             INSERT INTO listening_history
             (track_id, progress_percent, was_skipped, mood_popularity, mood_release_year,
-             mood_explicit, mood_energy, mood_danceability, mood_valence, mood_tempo,
-             mood_acousticness)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             mood_explicit, mood_genre_count, mood_time_of_day, mood_genres,
+             mood_energy, mood_danceability, mood_valence, mood_tempo, mood_acousticness)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 track_id,
@@ -159,6 +165,9 @@ class HistoryRepository:
                 mood_popularity,
                 mood_release_year,
                 mood_explicit,
+                mood_genre_count,
+                mood_time_of_day,
+                genres_json,
                 mood_energy,
                 mood_danceability,
                 mood_valence,
@@ -189,15 +198,24 @@ class HistoryRepository:
         """Get all history entries with mood data for training."""
         rows = self.conn.execute(
             """
-            SELECT h.*, t.energy, t.danceability, t.valence, t.tempo, t.acousticness
+            SELECT h.*, t.energy, t.danceability, t.valence, t.tempo, t.acousticness,
+                   t.popularity, t.genres, t.release_year, t.explicit
             FROM listening_history h
             JOIN tracks t ON h.track_id = t.id
-            WHERE h.mood_energy IS NOT NULL
+            WHERE h.mood_popularity IS NOT NULL
             ORDER BY h.started_at ASC
             """
         ).fetchall()
 
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            row_dict = dict(row)
+            # Deserialize mood_genres and track genres from JSON
+            row_dict["mood_genres"] = json.loads(row_dict.get("mood_genres") or "[]")
+            row_dict["track_genres"] = json.loads(row_dict.get("genres") or "[]")
+            result.append(row_dict)
+
+        return result
 
     def count(self) -> int:
         """Get the total number of history entries."""

@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS listening_history (
     mood_popularity REAL,
     mood_release_year REAL,
     mood_explicit REAL,
+    mood_genre_count REAL,
+    mood_time_of_day REAL,
+    mood_genres TEXT DEFAULT '[]',  -- JSON array of genre strings
     -- Legacy mood features (kept for backward compatibility)
     mood_energy REAL,
     mood_danceability REAL,

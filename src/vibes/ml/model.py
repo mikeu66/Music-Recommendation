@@ -7,15 +7,15 @@ import torch.nn as nn
 class PreferenceModel(nn.Module):
     """Feedforward neural network for predicting song preference.
 
-    Input (8 features):
-        - Mood state: [popularity, year_recency, explicit, genre_count]
-        - Song features: [popularity, year_recency, explicit, genre_count]
+    Input (12 features):
+        - Mood state: [popularity, year_recency, explicit, genre_count, genre_overlap, time_of_day]
+        - Song features: [popularity, year_recency, explicit, genre_count, genre_overlap, time_of_day]
 
     Output:
         - Probability user will enjoy the song (0-1)
     """
 
-    def __init__(self, input_size: int = 8, hidden1: int = 32, hidden2: int = 16):
+    def __init__(self, input_size: int = 12, hidden1: int = 32, hidden2: int = 16):
         super().__init__()
 
         self.network = nn.Sequential(
@@ -33,7 +33,7 @@ class PreferenceModel(nn.Module):
         """Forward pass through the network.
 
         Args:
-            x: Input tensor of shape (batch_size, 8)
+            x: Input tensor of shape (batch_size, 12)
 
         Returns:
             Output tensor of shape (batch_size, 1) with probabilities

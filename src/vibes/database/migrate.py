@@ -50,6 +50,22 @@ def migrate_to_metadata_features(conn: sqlite3.Connection) -> None:
         # Columns might already exist
         print(f"Note: {e}")
 
+    # Add enhanced feature columns (genre overlap and time-of-day support)
+    try:
+        cursor.execute(
+            "ALTER TABLE listening_history ADD COLUMN mood_genre_count REAL"
+        )
+        cursor.execute(
+            "ALTER TABLE listening_history ADD COLUMN mood_time_of_day REAL"
+        )
+        cursor.execute(
+            "ALTER TABLE listening_history ADD COLUMN mood_genres TEXT DEFAULT '[]'"
+        )
+        print("✓ Added enhanced feature columns to listening_history table")
+    except sqlite3.OperationalError as e:
+        # Columns might already exist
+        print(f"Note: {e}")
+
     conn.commit()
     print("✓ Migration complete!")
 

@@ -190,8 +190,8 @@ def monitor():
             # Update mood with the new track
             mood_tracker.update(event.track)
 
-            # Record for training
-            track_features = normalizer.extract_features(event.track)
+            # Record for training (pass mood genres for genre overlap calculation)
+            track_features = normalizer.extract_features(event.track, mood_genres=mood.get_genres())
             mood_features = mood.to_array(normalizer)
             trainer.record_event(track_features, mood_features, not event.was_skipped)
 
@@ -252,7 +252,15 @@ def status():
         mood_text.append(f"Explicit:     ", style="dim")
         mood_text.append(f"{mood.explicit:.1%}\n", style="cyan")
         mood_text.append(f"Genre Count:  ", style="dim")
-        mood_text.append(f"{mood.genre_count:.1f}", style="cyan")
+        mood_text.append(f"{mood.genre_count:.1f}\n", style="cyan")
+        mood_text.append(f"Mood Genres:  ", style="dim")
+        genres_preview = ", ".join(list(mood.genres)[:5]) if mood.genres else "(none)"
+        if len(mood.genres) > 5:
+            genres_preview += f" (+{len(mood.genres) - 5} more)"
+        mood_text.append(f"{genres_preview}\n", style="cyan")
+        mood_text.append(f"Time of Day:  ", style="dim")
+        hour = int(mood.time_of_day * 24)
+        mood_text.append(f"{hour}:00", style="cyan")
 
         panel = Panel(mood_text, title="Current Mood", border_style="blue")
         console.print(panel)
